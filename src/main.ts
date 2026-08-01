@@ -10,7 +10,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService<Env>);
 
   app.setGlobalPrefix('api', { exclude: ['health', 'metrics'] });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new RpcErrorFilter());
 
   await app.listen(configService.get('PORT', { infer: true }) ?? 3000);

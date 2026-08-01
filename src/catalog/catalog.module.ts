@@ -12,6 +12,9 @@ import { ProductTaxesController } from './product-taxes.controller';
 import { ProductPricingController } from './product-pricing.controller';
 import { ComboPricingController } from './combo-pricing.controller';
 import { CalculationController } from './calculation.controller';
+import { DiscountsController } from './discounts.controller';
+import { DiscountProductTargetsController } from './discount-product-targets.controller';
+import { DiscountComboTargetsController } from './discount-combo-targets.controller';
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthModule } from '../auth/auth.module';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -45,6 +48,9 @@ import { Env } from '../env.model';
     ProductPricingController,
     ComboPricingController,
     CalculationController,
+    DiscountsController,
+    DiscountProductTargetsController,
+    DiscountComboTargetsController,
   ],
   providers: [AuthGuard, RolesGuard],
 })
