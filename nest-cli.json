@@ -3,7 +3,10 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "assets": [{ "include": "auth/proto/**/*.proto", "outDir": "dist" }],
+    "assets": [
+      { "include": "auth/proto/**/*.proto", "outDir": "dist" },
+      { "include": "catalog/proto/**/*.proto", "outDir": "dist" }
+    ],
     "watchAssets": true
   }
 }

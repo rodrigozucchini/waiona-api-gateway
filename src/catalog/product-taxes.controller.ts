@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Patch,
@@ -13,7 +14,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -23,14 +24,24 @@ import { RoleType } from '../common/enums/role-type.enum';
 import { CreateProductTaxDto } from './dto/create-product-tax.dto';
 import { UpdateProductTaxDto } from './dto/update-product-tax.dto';
 import { parsePagination } from './pagination.util';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('products/:productId/taxes')
-export class ProductTaxesController {
+export class ProductTaxesController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Get()
   findAll(
@@ -38,7 +49,7 @@ export class ProductTaxesController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.productsClient.send('product-taxes.findByProduct', {
+    return this.productsService.productTaxesFindByProduct({
       productId,
       ...parsePagination(page, limit),
     });
@@ -46,7 +57,7 @@ export class ProductTaxesController {
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('product-taxes.findOne', { id });
+    return this.productsService.productTaxesFindOne({ id });
   }
 
   @Post()
@@ -54,7 +65,7 @@ export class ProductTaxesController {
     @Param('productId', ParseIntPipe) productId: number,
     @Body() dto: CreateProductTaxDto,
   ) {
-    return this.productsClient.send('product-taxes.create', {
+    return this.productsService.productTaxesCreate({
       productId,
       ...dto,
     });
@@ -65,12 +76,12 @@ export class ProductTaxesController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateProductTaxDto,
   ) {
-    return this.productsClient.send('product-taxes.update', { id, ...dto });
+    return this.productsService.productTaxesUpdate({ id, ...dto });
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   delete(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('product-taxes.delete', { id });
+    return this.productsService.productTaxesDelete({ id });
   }
 }

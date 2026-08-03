@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Patch,
@@ -16,7 +17,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 import { memoryStorage } from 'multer';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
@@ -27,6 +28,7 @@ import { RoleType } from '../common/enums/role-type.enum';
 import { CreateProductImageDto } from './dto/create-product-image.dto';
 import { UpdateProductImageDto } from './dto/update-product-image.dto';
 import { UploadProductImageDto } from './dto/upload-product-image.dto';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -34,10 +36,19 @@ const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('product-images')
-export class ProductImagesController {
+export class ProductImagesController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Post('upload')
   @UseInterceptors(
@@ -63,27 +74,25 @@ export class ProductImagesController {
     @Body() dto: UploadProductImageDto,
   ) {
     if (!file) throw new BadRequestException('El archivo es requerido');
-    return this.productsClient.send('product-images.upload', {
+    return this.productsService.productImagesUpload({
       ...dto,
-      buffer: file.buffer.toString('base64'),
+      buffer: file.buffer,
     });
   }
 
   @Post()
   create(@Body() dto: CreateProductImageDto) {
-    return this.productsClient.send('product-images.create', dto);
+    return this.productsService.productImagesCreate(dto);
   }
 
   @Get('product/:productId')
   findByProduct(@Param('productId', ParseIntPipe) productId: number) {
-    return this.productsClient.send('product-images.findByProduct', {
-      productId,
-    });
+    return this.productsService.productImagesFindByProduct({ productId });
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('product-images.findOne', { id });
+    return this.productsService.productImagesFindOne({ id });
   }
 
   @Patch(':id')
@@ -91,12 +100,12 @@ export class ProductImagesController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateProductImageDto,
   ) {
-    return this.productsClient.send('product-images.update', { id, ...dto });
+    return this.productsService.productImagesUpdate({ id, ...dto });
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   delete(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('product-images.delete', { id });
+    return this.productsService.productImagesDelete({ id });
   }
 }
