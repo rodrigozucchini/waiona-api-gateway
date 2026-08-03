@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Patch,
@@ -16,7 +17,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 import { memoryStorage } from 'multer';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
@@ -27,6 +28,7 @@ import { RoleType } from '../common/enums/role-type.enum';
 import { CreateComboImageDto } from './dto/create-combo-image.dto';
 import { UpdateComboImageDto } from './dto/update-combo-image.dto';
 import { UploadComboImageDto } from './dto/upload-combo-image.dto';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -34,10 +36,19 @@ const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('combo-images')
-export class ComboImagesController {
+export class ComboImagesController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Post('upload')
   @UseInterceptors(
@@ -63,25 +74,25 @@ export class ComboImagesController {
     @Body() dto: UploadComboImageDto,
   ) {
     if (!file) throw new BadRequestException('El archivo es requerido');
-    return this.productsClient.send('combo-images.upload', {
+    return this.productsService.comboImagesUpload({
       ...dto,
-      buffer: file.buffer.toString('base64'),
+      buffer: file.buffer,
     });
   }
 
   @Post()
   create(@Body() dto: CreateComboImageDto) {
-    return this.productsClient.send('combo-images.create', dto);
+    return this.productsService.comboImagesCreate(dto);
   }
 
   @Get('combo/:comboId')
   findByCombo(@Param('comboId', ParseIntPipe) comboId: number) {
-    return this.productsClient.send('combo-images.findByCombo', { comboId });
+    return this.productsService.comboImagesFindByCombo({ comboId });
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('combo-images.findOne', { id });
+    return this.productsService.comboImagesFindOne({ id });
   }
 
   @Patch(':id')
@@ -89,12 +100,12 @@ export class ComboImagesController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateComboImageDto,
   ) {
-    return this.productsClient.send('combo-images.update', { id, ...dto });
+    return this.productsService.comboImagesUpdate({ id, ...dto });
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   delete(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('combo-images.delete', { id });
+    return this.productsService.comboImagesDelete({ id });
   }
 }

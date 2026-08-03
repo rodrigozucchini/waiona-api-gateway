@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
@@ -29,9 +30,12 @@ import { Env } from '../env.model';
         name: PRODUCTS_SERVICE,
         inject: [ConfigService],
         useFactory: (configService: ConfigService<Env>) => ({
-          transport: Transport.NATS,
+          transport: Transport.GRPC,
           options: {
-            servers: [configService.get('NATS_SERVERS', { infer: true })!],
+            package: 'products',
+            protoPath: join(__dirname, 'proto/products.proto'),
+            url: configService.get('PRODUCTS_GRPC_URL', { infer: true })!,
+            loader: { keepCase: true },
           },
         }),
       },

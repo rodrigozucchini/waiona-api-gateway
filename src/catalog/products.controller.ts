@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Patch,
@@ -13,7 +14,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -23,41 +24,48 @@ import { RoleType } from '../common/enums/role-type.enum';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { parsePagination } from './pagination.util';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('products')
-export class ProductsController {
+export class ProductsController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Get()
   findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
-    return this.productsClient.send(
-      'products.findAll',
-      parsePagination(page, limit),
-    );
+    return this.productsService.productsFindAll(parsePagination(page, limit));
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('products.findOne', { id });
+    return this.productsService.productsFindOne({ id });
   }
 
   @Post()
   create(@Body() dto: CreateProductDto) {
-    return this.productsClient.send('products.create', dto);
+    return this.productsService.productsCreate(dto);
   }
 
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateProductDto) {
-    return this.productsClient.send('products.update', { id, ...dto });
+    return this.productsService.productsUpdate({ id, ...dto });
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   delete(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('products.delete', { id });
+    return this.productsService.productsDelete({ id });
   }
 }

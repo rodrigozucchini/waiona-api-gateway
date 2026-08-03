@@ -6,13 +6,14 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -21,14 +22,24 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RoleType } from '../common/enums/role-type.enum';
 import { CreateDiscountProductTargetDto } from './dto/create-discount-product-target.dto';
 import { parsePagination } from './pagination.util';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('discounts/:discountId/targets/products')
-export class DiscountProductTargetsController {
+export class DiscountProductTargetsController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Get()
   findAll(
@@ -36,7 +47,7 @@ export class DiscountProductTargetsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.productsClient.send('discount-product-targets.findByDiscount', {
+    return this.productsService.discountProductTargetsFindByDiscount({
       discountId,
       ...parsePagination(page, limit),
     });
@@ -47,7 +58,7 @@ export class DiscountProductTargetsController {
     @Param('discountId', ParseIntPipe) discountId: number,
     @Body() dto: CreateDiscountProductTargetDto,
   ) {
-    return this.productsClient.send('discount-product-targets.create', {
+    return this.productsService.discountProductTargetsCreate({
       discountId,
       ...dto,
     });
@@ -59,7 +70,7 @@ export class DiscountProductTargetsController {
     @Param('discountId', ParseIntPipe) discountId: number,
     @Param('productId', ParseIntPipe) productId: number,
   ) {
-    return this.productsClient.send('discount-product-targets.delete', {
+    return this.productsService.discountProductTargetsDelete({
       discountId,
       productId,
     });

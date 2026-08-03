@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Patch,
@@ -13,7 +14,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -23,41 +24,48 @@ import { RoleType } from '../common/enums/role-type.enum';
 import { CreateTaxDto } from './dto/create-tax.dto';
 import { UpdateTaxDto } from './dto/update-tax.dto';
 import { parsePagination } from './pagination.util';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('taxes')
-export class TaxesController {
+export class TaxesController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Get()
   findAll(@Query('page') page?: string, @Query('limit') limit?: string) {
-    return this.productsClient.send(
-      'taxes.findAll',
-      parsePagination(page, limit),
-    );
+    return this.productsService.taxesFindAll(parsePagination(page, limit));
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('taxes.findOne', { id });
+    return this.productsService.taxesFindOne({ id });
   }
 
   @Post()
   create(@Body() dto: CreateTaxDto) {
-    return this.productsClient.send('taxes.create', dto);
+    return this.productsService.taxesCreate(dto);
   }
 
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateTaxDto) {
-    return this.productsClient.send('taxes.update', { id, ...dto });
+    return this.productsService.taxesUpdate({ id, ...dto });
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   delete(@Param('id', ParseIntPipe) id: number) {
-    return this.productsClient.send('taxes.delete', { id });
+    return this.productsService.taxesDelete({ id });
   }
 }

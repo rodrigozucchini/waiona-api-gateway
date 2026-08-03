@@ -6,13 +6,14 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  OnModuleInit,
   Param,
   ParseIntPipe,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 
 import { PRODUCTS_SERVICE } from './catalog.constants';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -21,14 +22,24 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RoleType } from '../common/enums/role-type.enum';
 import { CreateDiscountComboTargetDto } from './dto/create-discount-combo-target.dto';
 import { parsePagination } from './pagination.util';
+import { ProductsServiceClient } from './interfaces/products-service.interface';
 
 @Roles(RoleType.SUPER_ADMIN, RoleType.ADMIN)
 @UseGuards(AuthGuard, RolesGuard)
 @Controller('discounts/:discountId/targets/combos')
-export class DiscountComboTargetsController {
+export class DiscountComboTargetsController implements OnModuleInit {
+  private productsService: ProductsServiceClient;
+
   constructor(
-    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientProxy,
+    @Inject(PRODUCTS_SERVICE) private readonly productsClient: ClientGrpc,
   ) {}
+
+  onModuleInit() {
+    this.productsService =
+      this.productsClient.getService<ProductsServiceClient>(
+        'ProductsService',
+      );
+  }
 
   @Get()
   findAll(
@@ -36,7 +47,7 @@ export class DiscountComboTargetsController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.productsClient.send('discount-combo-targets.findByDiscount', {
+    return this.productsService.discountComboTargetsFindByDiscount({
       discountId,
       ...parsePagination(page, limit),
     });
@@ -47,7 +58,7 @@ export class DiscountComboTargetsController {
     @Param('discountId', ParseIntPipe) discountId: number,
     @Body() dto: CreateDiscountComboTargetDto,
   ) {
-    return this.productsClient.send('discount-combo-targets.create', {
+    return this.productsService.discountComboTargetsCreate({
       discountId,
       ...dto,
     });
@@ -59,7 +70,7 @@ export class DiscountComboTargetsController {
     @Param('discountId', ParseIntPipe) discountId: number,
     @Param('comboId', ParseIntPipe) comboId: number,
   ) {
-    return this.productsClient.send('discount-combo-targets.delete', {
+    return this.productsService.discountComboTargetsDelete({
       discountId,
       comboId,
     });
