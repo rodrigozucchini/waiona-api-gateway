@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
@@ -12,9 +13,12 @@ const authClient = ClientsModule.registerAsync([
     name: AUTH_SERVICE,
     inject: [ConfigService],
     useFactory: (configService: ConfigService<Env>) => ({
-      transport: Transport.NATS,
+      transport: Transport.GRPC,
       options: {
-        servers: [configService.get('NATS_SERVERS', { infer: true })!],
+        package: 'auth',
+        protoPath: join(__dirname, 'proto/auth.proto'),
+        url: configService.get('AUTH_GRPC_URL', { infer: true })!,
+        loader: { keepCase: true },
       },
     }),
   },

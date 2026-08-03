@@ -3,19 +3,26 @@ import {
   ExecutionContext,
   Inject,
   Injectable,
+  OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientGrpc } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import type { Request } from 'express';
 
 import { AUTH_SERVICE } from '../auth.constants';
+import { AuthServiceClient } from '../interfaces/auth-service.interface';
 
 @Injectable()
-export class AuthGuard implements CanActivate {
-  constructor(
-    @Inject(AUTH_SERVICE) private readonly authClient: ClientProxy,
-  ) {}
+export class AuthGuard implements CanActivate, OnModuleInit {
+  private authService: AuthServiceClient;
+
+  constructor(@Inject(AUTH_SERVICE) private readonly authClient: ClientGrpc) {}
+
+  onModuleInit() {
+    this.authService =
+      this.authClient.getService<AuthServiceClient>('AuthService');
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
@@ -25,7 +32,7 @@ export class AuthGuard implements CanActivate {
 
     try {
       const payload = await firstValueFrom(
-        this.authClient.send('auth.verify.user', { token }),
+        this.authService.verify({ token }),
       );
       (request as any).user = payload;
       return true;
